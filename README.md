@@ -49,12 +49,19 @@ If sending the command fails, the record is kept and the next check tries again.
 
 ```sh
 make build
-HERDR_RESTORE_KEEP_ENV='PATH,MSG_ROUTER_*' \
-HERDR_RESTORE_NOTIFY='msg-router notify --text -' \
-  scripts/install-launchd.sh
+scripts/install-launchd.sh
 ```
 
-`--notify` is any shell command. It receives the list of restored terminals on stdin. Leave it out to only log.
+Options are passed to the installer as environment variables:
+
+- `HERDR_RESTORE_KEEP_ENV`: which variables of omp's environment to start it with again, comma separated; `NAME*` matches a prefix. Default `PATH`. Add whatever your omp sessions depend on, e.g. `PATH,ANTHROPIC_BASE_URL`.
+- `HERDR_RESTORE_NOTIFY`: a shell command that receives the list of restored terminals on stdin, e.g. `terminal-notifier -title herdr-restore`. Default none: restores are only logged.
+
+```sh
+HERDR_RESTORE_KEEP_ENV='PATH,ANTHROPIC_BASE_URL' \
+HERDR_RESTORE_NOTIFY='terminal-notifier -title herdr-restore' \
+  scripts/install-launchd.sh
+```
 
 ```sh
 bin/herdr-restore status   # the session recorded for each terminal

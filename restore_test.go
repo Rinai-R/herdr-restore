@@ -245,11 +245,11 @@ func TestRetriesFailedSend(t *testing.T) {
 
 func TestCarriesKeptEnvironment(t *testing.T) {
 	e := newEnv(t)
-	e.r.keepEnv = []string{"PATH", "MSG_ROUTER_*"}
-	e.write("ps-4242.out", "omp --auto-approve [task] PATH=/fake PATH=/shim:/usr/bin HOME=/h MSG_ROUTER_ROLE=implement MSG_ROUTER_WORKER_ID=12 TITLE=a b c\n")
+	e.r.keepEnv = []string{"PATH", "APP_*"}
+	e.write("ps-4242.out", "omp --auto-approve [task] PATH=/fake PATH=/shim:/usr/bin HOME=/h APP_ROLE=implement APP_ID=12 TITLE=a b c\n")
 	e.lostAfterSeen("omp", "--auto-approve", "[task] PATH=/fake")
 	e.check()
-	want := "t3\tcd '/w x' && env 'MSG_ROUTER_ROLE=implement' 'MSG_ROUTER_WORKER_ID=12' 'PATH=/shim:/usr/bin' 'omp' '--auto-approve' '--restore' '" + e.file + "'"
+	want := "t3\tcd '/w x' && env 'APP_ID=12' 'APP_ROLE=implement' 'PATH=/shim:/usr/bin' 'omp' '--auto-approve' '--restore' '" + e.file + "'"
 	if got := e.sends(); !slices.Equal(got, []string{want}) {
 		t.Fatalf("sends = %q, want %q", got, want)
 	}
