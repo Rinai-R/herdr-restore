@@ -362,3 +362,22 @@ func TestRestoreArgs(t *testing.T) {
 		t.Errorf("shellQuote = %s", got)
 	}
 }
+
+// omp also holds its subagents' session files (<session>/<Name>.jsonl), possibly on lower fds than
+// its own: only the main session counts, and with several, the one of its owner lock.
+func TestSessionOfIgnoresSubagentFiles(t *testing.T) {
+	e := newEnv(t)
+	base := strings.TrimSuffix(e.file, ".jsonl")
+	sub := filepath.Join(base, "DocGitHub.jsonl")
+	changes := filepath.Join(base, "changes.jsonl")
+	e.write("lsof-4242.out", "p4242\nf42\nn"+sub+"\nf43\nn"+changes+"\nf56\nn"+e.file+"\n")
+	if got := e.r.sessionOf(&foreground{Pid: 4242, Argv: []string{"omp"}}); got != e.file {
+		t.Fatalf("sessionOf = %q, want the main session %q", got, e.file)
+	}
+	other := filepath.Join(filepath.Dir(e.file), "2026-11-29T01-00-00-000Z_def.jsonl")
+	lock := filepath.Join(e.dir, ".omp", "run", "session-owners", "abc.lock")
+	e.write("lsof-4242.out", "p4242\nn"+other+"\nn"+lock+"\nn"+e.file+"\n")
+	if got := e.r.sessionOf(&foreground{Pid: 4242, Argv: []string{"omp"}}); got != e.file {
+		t.Fatalf("sessionOf = %q, want the owner lock's session %q", got, e.file)
+	}
+}

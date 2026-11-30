@@ -22,7 +22,12 @@ import (
 )
 
 // Shells herdr's keep puts back in a terminal whose program was lost.
-var shells = []string{"zsh", "bash", "sh", "fish", "nu", "dash"}
+// (nu is left out: the restore command is POSIX shell, `cd … && env …`.)
+var shells = []string{"zsh", "bash", "sh", "fish", "dash"}
+
+// A main session file: sessions/<project>/<time>_<id>.jsonl. Subagent sessions
+// (<session>/<Name>.jsonl) and other files under a session directory do not match.
+var mainSession = regexp.MustCompile(`/sessions/[^/]+/\d{4}-\d\d-\d\dT[0-9-]+Z_[0-9a-f-]+\.jsonl$`)
 
 // Flags that shape how omp runs rather than what it works on, carried over to the restored run.
 // Everything else is dropped: the task prompt and session picks (--resume, --fork), and settings
@@ -204,26 +209,36 @@ func (r *restorer) restore(t terminal, rec record, held map[string]string) bool 
 	return true
 }
 
-// sessionOf is the omp session fg runs: the session file it holds open; else "owner-lock:<id>" when
-// it holds only omp's session-owners/<id>.lock (a fork that has not written yet); else the file its
-// command line resumes (`--resume`/`--restore <file>`: not held open until it writes). "" if none.
+// sessionOf is the omp session fg runs: the main session file it holds open (the one of its owner
+// lock when it holds several); else "owner-lock:<id>" when it holds only omp's
+// session-owners/<id>.lock (a fork that has not written yet); else the file its command line resumes
+// (`--resume`/`--restore <file>`: not held open until it writes). "" if none.
 func (r *restorer) sessionOf(fg *foreground) string {
 	if out, err := run(30*time.Second, "lsof", "-p", fmt.Sprint(fg.Pid), "-Fn"); err == nil {
 		lock := ""
+		var files []string
 		for _, l := range strings.Split(out, "\n") {
 			name, ok := strings.CutPrefix(l, "n")
 			if !ok {
 				continue
 			}
-			if strings.HasSuffix(name, ".jsonl") && strings.Contains(name, "/.omp/") && strings.Contains(name, "/sessions/") {
-				return name
+			if strings.Contains(name, "/.omp/") && mainSession.MatchString(name) {
+				files = append(files, name)
 			}
 			if dir, file := filepath.Split(name); strings.HasSuffix(dir, "/session-owners/") && strings.HasSuffix(file, ".lock") {
-				lock = "owner-lock:" + strings.TrimSuffix(file, ".lock")
+				lock = strings.TrimSuffix(file, ".lock")
 			}
 		}
+		for _, f := range files {
+			if lock != "" && strings.HasSuffix(f, "_"+lock+".jsonl") {
+				return f
+			}
+		}
+		if len(files) > 0 {
+			return files[0]
+		}
 		if lock != "" {
-			return lock
+			return "owner-lock:" + lock
 		}
 	}
 	argv := fg.Argv

@@ -40,7 +40,10 @@ If sending the command fails, the record is kept and the next check tries again.
 ### Limits
 
 - omp holds its session file open only after its first write. Until then, a terminal is recognized only when omp's command line names the session (`--resume`/`--restore`). If you switch sessions inside omp (`/resume`, `/new`) and have not sent anything yet, the terminal keeps the session last seen there.
-- Environment values are read from `ps -E`, which separates variables with spaces. A value is read up to the next `NAME=` word.
+- Environment values are read from `ps -E`, which separates variables with spaces. A value is read up to the next `NAME=` word, and a `NAME=` word in omp's arguments can be taken for the variable when the environment lacks it.
+- Kept variables are written to the state file (mode 0600) and typed into the shell, so they land in its history. Do not put secrets in `--keep-env`.
+- The holder recorded is the one `hc server status` reports as current. With several live holders, a terminal under an older holder that dies is treated as quit and not restored. This can only miss a restore, never cause a wrong one.
+- Only the main session file counts (`sessions/<project>/<time>_<id>.jsonl`). Subagent sessions that omp holds open are ignored.
 
 ## Install
 
